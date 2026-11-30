@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>スレ民 - 管理人アドミンパネル</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    background-color: #1E2229;
+    color: #E6E9EF;
+    font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    font-size: 14px;
+    margin: 0;
+    padding: 0;
+  }
+  .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    background: #282C34; border: 1px solid #3E4451; padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; gap: 10px;
+  }
+  .header h1 { margin: 0; font-size: 20px; color: #61AFEF; }
+  .status-pill { background: #21252B; border: 1px solid #3E4451; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat-card { background: #282C34; border: 1px solid #3E4451; padding: 12px 14px; border-radius: 6px; }
+  .stat-label { color: #9DA5B4; font-size: 12px; }
+  .stat-value { font-size: 24px; font-weight: bold; color: #98C379; margin-top: 4px; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .tab-btn {
+    background: #282C34; color: #ABB2BF; border: 1px solid #3E4451; padding: 8px 14px; border-radius: 4px;
+    cursor: pointer; font-weight: bold; font-family: inherit;
+  }
+  .tab-btn.active { background: #61AFEF; color: #1E2229; border-color: #61AFEF; }
+  .panel { display: none; background: #282C34; border: 1px solid #3E4451; padding: 16px; border-radius: 6px; }
+  .panel.active { display: block; }
+
+  input[type="text"], input[type="number"], input[type="password"], textarea, select {
+    background: #1E2229; color: #E6E9EF; border: 1px solid #4B5263; padding: 6px 10px; border-radius: 4px; font-family: inherit; font-size: 14px;
+  }
+  .btn {
+    background: #3E4451; color: #FFF; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; font-family: inherit;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn-danger { background: #E06C75; color: #1E2229; font-weight: bold; }
+  .btn-warn { background: #E5C07B; color: #1E2229; font-weight: bold; }
+  .btn-success { background: #98C379; color: #1E2229; font-weight: bold; }
+  .btn-info { background: #61AFEF; color: #1E2229; font-weight: bold; }
+
+  .new-admin-thread-box {
+    background: #21252B; border: 1px solid #61AFEF; padding: 14px; border-radius: 6px; margin-bottom: 16px;
+  }
+  .setting-section {
+    background: #21252B; border: 1px solid #3E4451; padding: 14px; border-radius: 6px; margin-bottom: 16px;
+  }
+  .form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+
+  .item-card { background: #21252B; border: 1px solid #3E4451; padding: 12px; border-radius: 5px; margin-bottom: 12px; }
+  .item-head {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    border-bottom: 1px solid #333842; padding-bottom: 8px; margin-bottom: 8px;
+  }
+  .badge { display: inline-block; padding: 2px 6px; font-size: 11px; border-radius: 3px; font-weight: bold; }
+  .badge-red { background: #E06C75; color: #1E2229; }
+  .badge-yellow { background: #E5C07B; color: #1E2229; }
+  .badge-green { background: #98C379; color: #1E2229; }
+  .badge-blue { background: #61AFEF; color: #1E2229; }
+
+  .res-row {
+    background: #1B1E24; border-left: 3px solid #4B5263; padding: 8px 10px; margin-top: 6px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  .res-row.deleted { opacity: 0.55; border-left-color: #E06C75; }
+  .admin-reply-box {
+    margin-top: 10px; padding-top: 8px; border-top: 1px dashed #3E4451; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  }
+  .thumb-img { max-width: 120px; max-height: 120px; display: block; margin-top: 6px; border: 1px solid #555; }
+
+  #lock-screen {
+    position: fixed; inset: 0; background: #181A1F; display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 16px;
+  }
+  .lock-box { background: #282C34; border: 1px solid #3E4451; padding: 24px; border-radius: 8px; width: 100%; max-width: 380px; }
+  #toast {
+    position: fixed; bottom: 20px; right: 20px; background: #61AFEF; color: #1E2229; font-weight: bold;
+    padding: 10px 16px; border-radius: 4px; display: none; z-index: 5000;
+  }
+</style>
+</head>
+<body>
+
+<div id="lock-screen">
+  <div class="lock-box">
+    <h2 style="margin-top:0; color:#61AFEF;">🛡️ スレ民 管理人認証</h2>
+    <p style="font-size:13px; color:#ABB2BF;" id="lock-desc">
+      初回は任意の管理人パスコードを設定してください（この端末に保存されます）。
+    </p>
+    <input type="password" id="admin-pass-input" placeholder="管理人パスコード" style="width:100%; margin-bottom:10px;" onkeydown="if(event.key==='Enter') unlockAdmin()">
+    <div id="lock-err" style="color:#E06C75; font-size:12px; margin-bottom:8px;"></div>
+    <button class="btn btn-info" style="width:100%; padding:8px;" onclick="unlockAdmin()">管理パネルを開く</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>🛡️ スレ民 Admin Control Panel</h1>
+      <div style="font-size:12px; color:#9DA5B4;">運営スレ立て・ファイル制限・監視・削除・アカウント管理</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <span class="status-pill" id="sync-status">🟡 P2P接続中...</span>
+      <button class="btn" onclick="reconnectMesh(true)">🔄 今すぐ同期</button>
+      <button class="btn" onclick="resetAdminPass()">パスコード変更</button>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">アクティブスレッド数</div>
+      <div class="stat-value" id="stat-threads">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">総レス投稿数</div>
+      <div class="stat-value" id="stat-posts">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">登録オリジナルアカウント</div>
+      <div class="stat-value" id="stat-accounts">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">画像・添付ファイル数</div>
+      <div class="stat-value" id="stat-images">0</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('threads', this)">📋 運営スレ立て＆スレッド管理</button>
+    <button class="tab-btn" onclick="switchTab('accounts', this)">👤 アカウント管理・BAN・削除</button>
+    <button class="tab-btn" onclick="switchTab('settings', this)">⚙️ ファイル制限・運営告知・NGワード</button>
+  </div>
+
+  <div class="panel active" id="panel-threads">
+    <div class="new-admin-thread-box">
+      <div style="font-weight:bold; color:#61AFEF; font-size:15px; margin-bottom:10px;">
+        ✨ 運営名義（🛡️ 管理人 ★運営◆ADMIN）で新規スレッド作成
+      </div>
+      <div class="form-row">
+        <select id="admin-new-board">
+          <option value="chat">なんでも雑談</option>
+          <option value="vip">ニュー速VIP</option>
+          <option value="news">ニュース速報+</option>
+          <option value="prog">プログラマー板</option>
+        </select>
+        <input type="text" id="admin-new-title" placeholder="運営スレッドのタイトル（例：【公式】スレ民のルール・要望スレ）" style="flex:1; min-width:260px;">
+      </div>
+      <div class="form-row">
+        <textarea id="admin-new-body" placeholder="1レス目の本文を入力してください（/enquete や /hide も使えます）..." style="width:100%; height:80px;"></textarea>
+      </div>
+      <div class="form-row" style="justify-content:space-between; margin-bottom:0;">
+        <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px;">
+          <label style="cursor:pointer;"><input type="checkbox" id="admin-new-pin" checked> 📌 最初から上部固定（ピン留め）にする</label>
+          <label style="cursor:pointer;"><input type="checkbox" id="admin-new-lock"> 🔒 書き込み禁止（お知らせ専用）にする</label>
+        </div>
+        <button class="btn btn-info" onclick="createAdminThread()">🛡️ 運営名義でスレを立てる</button>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+      <input type="text" id="filter-thread-q" placeholder="スレタイ・本文・IDで検索..." style="flex:1; min-width:220px;" oninput="renderAdminThreads()">
+      <select id="filter-thread-board" onchange="renderAdminThreads()">
+        <option value="all">すべての板</option>
+        <option value="vip">ニュー速VIP</option>
+        <option value="news">ニュース速報+</option>
+        <option value="chat">なんでも雑談</option>
+        <option value="prog">プログラマー板</option>
+      </select>
+      <label style="display:flex; align-items:center; gap:4px; font-size:13px;">
+        <input type="checkbox" id="show-deleted-threads" onchange="renderAdminThreads()"> 削除済みスレも表示
+      </label>
+    </div>
+    <div id="admin-threads-list"></div>
+  </div>
+
+  <div class="panel" id="panel-accounts">
+    <div style="margin-bottom:12px;">
+      <input type="text" id="filter-acc-q" placeholder="ユーザーID・表示名で検索..." style="width:100%; max-width:320px;" oninput="renderAdminAccounts()">
+    </div>
+    <div id="admin-accounts-list"></div>
+  </div>
+
+  <div class="panel" id="panel-settings">
+    <div class="setting-section">
+      <h3 style="margin-top:0; color:#98C379;">📁 添付ファイル上限＆拡張子制限</h3>
+      <p style="font-size:12px; color:#9DA5B4;">
+        公開版『スレ民』で添付できるファイルサイズの上限と、許可する拡張子をリアルタイムで制御します。
+      </p>
+      <div class="form-row">
+        <label style="min-width:130px; font-weight:bold;">最大サイズ (MB):</label>
+        <input type="number" id="admin-maxmb-input" step="0.5" min="0.1" max="50" value="5.0" style="width:110px;">
+        <span style="font-size:12px; color:#9DA5B4;">※P2P通信の安定性のため 1〜5MB 推奨</span>
+      </div>
+      <div class="form-row">
+        <label style="min-width:130px; font-weight:bold;">許可拡張子:</label>
+        <input type="text" id="admin-exts-input" placeholder="例: jpg, png, gif, webp, mp3, pdf, zip （空欄ですべて許可）" style="flex:1; min-width:260px;">
+      </div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="btn btn-success" onclick="saveFilePolicy()">ファイル制限を保存・適用</button>
+        <button class="btn" onclick="setImageOnlyExts()">画像のみ許可プリセット</button>
+        <button class="btn" onclick="clearExtRestriction()">全拡張子を許可</button>
+      </div>
+    </div>
+
+    <div class="setting-section">
+      <h3 style="margin-top:0; color:#61AFEF;">📢 掲示板トップ運営告知バナー</h3>
+      <p style="font-size:12px; color:#9DA5B4;">設定すると公開版『スレ民』の最上部に目立つお知らせ枠が表示されます（空欄で保存すると非表示）。</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input type="text" id="admin-notice-input" placeholder="例：【運営告知】いつもスレ民をご利用いただきありがとうございます！" style="flex:1; min-width:260px;">
+        <button class="btn btn-success" onclick="saveNotice()">告知を配信する</button>
+        <button class="btn" onclick="clearNotice()">告知を消す</button>
+      </div>
+    </div>
+
+    <div class="setting-section">
+      <h3 style="margin-top:0; color:#E5C07B;">🚫 NGワードフィルター（カンマ区切り）</h3>
+      <p style="font-size:12px; color:#9DA5B4;">ここで登録した単語を含む書き込みは公開版で自動的にブロックされます。</p>
+      <textarea id="admin-ngwords-input" style="width:100%; height:90px; margin-bottom:8px;" placeholder="例：スパムURL, 荒らしワード1, 荒らしワード2"></textarea>
+      <div>
+        <button class="btn btn-warn" onclick="saveNgWords()">NGワードを保存・適用</button>
+      </div>
+    </div>
+
+    <div class="setting-section" style="margin-bottom:0;">
+      <h3 style="margin-top:0; color:#61AFEF;">💾 データバックアップ・引越し（JSON書き出し / 読み込み）</h3>
+      <p style="font-size:12px; color:#9DA5B4;">ローカルファイル（file://）からWeb公開版（https://）へデータを移行するときや、バックアップ保存に使えます。</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button class="btn btn-info" onclick="exportJsonBackup()">⬇️ 全データをJSONで保存</button>
+        <label class="btn" style="cursor:pointer;">
+          ⬆️ JSONファイルから復元・統合
+          <input type="file" accept=".json,application/json" style="display:none;" onchange="importJsonBackup(this)">
+        </label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const ROOM_PREFIX = "suremin_p2p_mesh_9x7k2m4p_";
+  const MAX_SLOTS = 24;
+  const IDB_NAME = "suremin_p2p_idb_v1";
+  const IDB_STORE = "kv_store";
+  const IDB_KEY = "db_state";
+  const BC_CHANNEL = "suremin_p2p_bc_v1";
+
+  let myPeer = null;
+  let mySlotId = null;
+  const activeConns = new Map();
+  const bc = ('BroadcastChannel' in window) ? new BroadcastChannel(BC_CHANNEL) : null;
+
+  const BOARD_NAMES = {
+    vip: 'ニュー速VIP',
+    news: 'ニュース速報+',
+    chat: 'なんでも雑談',
+    prog: 'プログラマー板'
+  };
+
+  let dbState = {
+    threads: {},
+    posts: {},
+    accounts: {},
+    enquete_votes: {},
+    admin_config: { notice: '', ngWords: '', maxFileMB: 5.0, allowedExts: '', updatedAt: 0 }
+  };
+
+  const PASS_KEY = 'suremin_admin_pass_hash_v1';
+  function simpleHash(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return ('00000000' + (h >>> 0).toString(16)).slice(-8);
+  }
+
+  function initLock() {
+    const saved = localStorage.getItem(PASS_KEY);
+    if (saved) {
+      document.getElementById('lock-desc').textContent = '管理人パスコードを入力してロックを解除してください。';
+    }
+  }
+
+  function unlockAdmin() {
+    const val = document.getElementById('admin-pass-input').value;
+    const err = document.getElementById('lock-err');
+    if (val.length < 4) {
+      err.textContent = '4文字以上で入力してください。';
+      return;
+    }
+    const saved = localStorage.getItem(PASS_KEY);
+    const hashed = simpleHash('admin_' + val);
+    if (!saved) {
+      localStorage.setItem(PASS_KEY, hashed);
+      document.getElementById('lock-screen').style.display = 'none';
+      showToast('管理人パスコードを設定しました');
+    } else if (saved === hashed) {
+      document.getElementById('lock-screen').style.display = 'none';
+    } else {
+      err.textContent = 'パスコードが違います。';
+    }
+  }
+
+  function resetAdminPass() {
+    if (!confirm('現在のパスコードをリセットして再設定しますか？')) return;
+    localStorage.removeItem(PASS_KEY);
+    location.reload();
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.display = 'none'; }, 2400);
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatDate(ts) {
+    const d = new Date(ts);
+    const days = ['日', '月', '火', '水', '木', '金', '土'];
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}(${days[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0').slice(0, 2)}`;
+  }
+
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + name).classList.add('active');
+  }
+
+  function normalizeDbData(raw) {
+    const d = (raw && typeof raw === 'object') ? raw : {};
+    return {
+      threads: (d.threads && typeof d.threads === 'object') ? d.threads : {},
+      posts: (d.posts && typeof d.posts === 'object') ? d.posts : {},
+      accounts: (d.accounts && typeof d.accounts === 'object') ? d.accounts : {},
+      enquete_votes: (d.enquete_votes && typeof d.enquete_votes === 'object') ? d.enquete_votes : {},
+      admin_config: {
+        notice: (d.admin_config && d.admin_config.notice) || '',
+        ngWords: (d.admin_config && d.admin_config.ngWords) || '',
+        maxFileMB: (d.admin_config && d.admin_config.maxFileMB) || 5.0,
+        allowedExts: (d.admin_config && d.admin_config.allowedExts) || '',
+        updatedAt: (d.admin_config && d.admin_config.updatedAt) || 0
+      }
+    };
+  }
+
+  function openIdb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function loadLocalDb() {
+    try {
+      const db = await openIdb();
+      const raw = await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      if (raw && typeof raw === 'object') {
+        dbState = normalizeDbData(raw);
+      }
+    } catch (e) {}
+  }
+
+  async function saveLocalDb() {
+    try {
+      const db = await openIdb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(dbState, IDB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (e) {
+      alert('保存エラー: ' + e.message);
+    }
+  }
+
+  if (bc) {
+    bc.onmessage = async (e) => {
+      if (e.data === 'DB_UPDATED') {
+        await loadLocalDb();
+        refreshAllUI();
+        broadcastFullState();
+      }
+    };
+  }
+
+  function mergeRemoteState(remote) {
+    if (!remote || typeof remote !== 'object') return false;
+    let changed = false;
+
+    Object.keys(remote.threads || {}).forEach(tid => {
+      const rTh = remote.threads[tid];
+      const lTh = dbState.threads[tid];
+      if (!lTh || (rTh.updatedAt || rTh.createdAt || 0) > (lTh.updatedAt || lTh.createdAt || 0)) {
+        dbState.threads[tid] = rTh;
+        changed = true;
+      }
+    });
+
+    Object.keys(remote.posts || {}).forEach(tid => {
+      if (!dbState.posts[tid]) dbState.posts[tid] = {};
+      const rMap = remote.posts[tid] || {};
+      Object.keys(rMap).forEach(pid => {
+        const rPost = rMap[pid];
+        const lPost = dbState.posts[tid][pid];
+        if (!lPost || (rPost.deleted !== lPost.deleted && (rPost.updatedAt || 0) >= (lPost.updatedAt || 0)) || (rPost.updatedAt || 0) > (lPost.updatedAt || 0)) {
+          dbState.posts[tid][pid] = rPost;
+          changed = true;
+        }
+      });
+    });
+
+    Object.keys(remote.accounts || {}).forEach(uid => {
+      const rAcc = remote.accounts[uid];
+      const lAcc = dbState.accounts[uid];
+      if (!lAcc || (rAcc.updatedAt || rAcc.createdAt || 0) > (lAcc.updatedAt || lAcc.createdAt || 0)) {
+        dbState.accounts[uid] = rAcc;
+        changed = true;
+      }
+    });
+
+    Object.keys(remote.enquete_votes || {}).forEach(pid => {
+      if (!dbState.enquete_votes[pid]) dbState.enquete_votes[pid] = {};
+      const rVotes = remote.enquete_votes[pid] || {};
+      Object.keys(rVotes).forEach(voter => {
+        if (dbState.enquete_votes[pid][voter] !== rVotes[voter]) {
+          dbState.enquete_votes[pid][voter] = rVotes[voter];
+          changed = true;
+        }
+      });
+    });
+
+    if (remote.admin_config && (remote.admin_config.updatedAt || 0) > (dbState.admin_config.updatedAt || 0)) {
+      dbState.admin_config = Object.assign({}, dbState.admin_config, remote.admin_config);
+      changed = true;
+    }
+
+    return changed;
+  }
+
+  function updatePeerBadge() {
+    const badge = document.getElementById('sync-status');
+    const count = activeConns.size;
+    if (!myPeer || myPeer.destroyed) {
+      badge.textContent = '🔴 P2P切断';
+      badge.style.color = '#E06C75';
+    } else if (count > 0) {
+      badge.textContent = `🟢 P2P接続済（${count}台）`;
+      badge.style.color = '#98C379';
+    } else {
+      badge.textContent = '🟢 P2P待機中';
+      badge.style.color = '#98C379';
+    }
+  }
+
+  function setupConnection(conn) {
+    if (!conn || conn.peer === mySlotId) return;
+    conn.on('open', () => {
+      activeConns.set(conn.peer, conn);
+      updatePeerBadge();
+      conn.send({ type: 'SYNC_STATE', state: dbState });
+    });
+    conn.on('data', async (msg) => {
+      if (msg && msg.type === 'SYNC_STATE' && msg.state) {
+        if (mergeRemoteState(msg.state)) {
+          await saveLocalDb();
+          if (bc) bc.postMessage('DB_UPDATED');
+          refreshAllUI();
+        }
+      }
+    });
+    conn.on('close', () => {
+      activeConns.delete(conn.peer);
+      updatePeerBadge();
+    });
+    conn.on('error', () => {
+      activeConns.delete(conn.peer);
+      updatePeerBadge();
+    });
+  }
+
+  function broadcastFullState() {
+    activeConns.forEach(conn => {
+      if (conn.open) {
+        try { conn.send({ type: 'SYNC_STATE', state: dbState }); } catch (e) {}
+      }
+    });
+  }
+
+  function discoverPeers() {
+    if (!myPeer || myPeer.destroyed || !myPeer.open) return;
+    for (let i = 0; i < MAX_SLOTS; i++) {
+      const targetId = ROOM_PREFIX + i;
+      if (targetId === mySlotId || activeConns.has(targetId)) continue;
+      try {
+        const conn = myPeer.connect(targetId, { reliable: true });
+        setupConnection(conn);
+      } catch (e) {}
+    }
+  }
+
+  function initPeerMesh(slotIndex = 0) {
+    if (typeof Peer === 'undefined') {
+      document.getElementById('sync-status').textContent = '🟡 PeerJS読込失敗';
+      return;
+    }
+    if (slotIndex >= MAX_SLOTS) {
+      mySlotId = ROOM_PREFIX + 'admin_' + Math.random().toString(36).slice(2, 7);
+    } else {
+      mySlotId = ROOM_PREFIX + slotIndex;
+    }
+
+    const peer = new Peer(mySlotId);
+    peer.on('open', () => {
+      myPeer = peer;
+      updatePeerBadge();
+      discoverPeers();
+    });
+    peer.on('connection', (conn) => {
+      setupConnection(conn);
+    });
+    peer.on('error', (err) => {
+      if (err.type === 'unavailable-id' && slotIndex < MAX_SLOTS) {
+        peer.destroy();
+        initPeerMesh(slotIndex + 1);
+      } else {
+        updatePeerBadge();
+      }
+    });
+  }
+
+  async function reconnectMesh(manual = false) {
+    await loadLocalDb();
+    discoverPeers();
+    broadcastFullState();
+    updatePeerBadge();
+    refreshAllUI();
+    if (manual) showToast(`同期しました（接続端末: ${activeConns.size}台）`);
+  }
+
+  function syncSettingsInputsFromState() {
+    const activeId = document.activeElement ? document.activeElement.id : '';
+    if (activeId !== 'admin-notice-input') {
+      document.getElementById('admin-notice-input').value = dbState.admin_config.notice;
+    }
+    if (activeId !== 'admin-ngwords-input') {
+      document.getElementById('admin-ngwords-input').value = dbState.admin_config.ngWords;
+    }
+    if (activeId !== 'admin-maxmb-input') {
+      document.getElementById('admin-maxmb-input').value = dbState.admin_config.maxFileMB;
+    }
+    if (activeId !== 'admin-exts-input') {
+      document.getElementById('admin-exts-input').value = dbState.admin_config.allowedExts;
+    }
+  }
+
+  function refreshAllUI() {
+    updateStats();
+    renderAdminThreads();
+    renderAdminAccounts();
+    syncSettingsInputsFromState();
+  }
+
+  async function mutateAndSave(mutatorFn) {
+    await loadLocalDb();
+    mutatorFn(dbState);
+    await saveLocalDb();
+    if (bc) bc.postMessage('DB_UPDATED');
+    refreshAllUI();
+    broadcastFullState();
+  }
+
+  function updateStats() {
+    const activeThreads = Object.values(dbState.threads).filter(t => t && !t.deleted);
+    let totalPosts = 0;
+    let totalAttach = 0;
+    Object.values(dbState.posts).forEach(map => {
+      Object.values(map || {}).forEach(p => {
+        totalPosts++;
+        if (p.image || p.fileName) totalAttach++;
+      });
+    });
+    document.getElementById('stat-threads').textContent = activeThreads.length;
+    document.getElementById('stat-posts').textContent = totalPosts;
+    document.getElementById('stat-accounts').textContent = Object.keys(dbState.accounts).length;
+    document.getElementById('stat-images').textContent = totalAttach;
+  }
+
+  async function createAdminThread() {
+    const board = document.getElementById('admin-new-board').value;
+    const title = document.getElementById('admin-new-title').value.trim();
+    const body = document.getElementById('admin-new-body').value.trim();
+    const pinned = document.getElementById('admin-new-pin').checked;
+    const locked = document.getElementById('admin-new-lock').checked;
+
+    if (!title) return alert('運営スレッドのタイトルを入力してください。');
+    if (!body) return alert('1レス目の本文を入力してください。');
+
+    const now = Date.now();
+    const threadId = 'th_admin_' + now + '_' + Math.random().toString(36).slice(2, 6);
+    const postId = 'pt_admin_' + now + '_' + Math.random().toString(36).slice(2, 6);
+
+    const threadMeta = {
+      id: threadId, board, title, createdAt: now, updatedAt: now, deleted: false, locked, pinned
+    };
+
+    const firstPost = {
+      postId, threadId,
+      name: '🛡️ 管理人 ★運営',
+      trip: '◆ADMIN',
+      accountId: null,
+      ageSage: 'age',
+      dateStr: formatDate(now),
+      id: 'ADMIN0000',
+      body,
+      image: null,
+      createdAt: now,
+      updatedAt: now,
+      deleted: false
+    };
+
+    await mutateAndSave((state) => {
+      state.threads[threadId] = threadMeta;
+      if (!state.posts[threadId]) state.posts[threadId] = {};
+      state.posts[threadId][postId] = firstPost;
+    });
+
+    document.getElementById('admin-new-title').value = '';
+    document.getElementById('admin-new-body').value = '';
+    showToast('運営名義で新規スレッドを作成しました！');
+  }
+
+  function renderAdminThreads() {
+    const activeEl = document.activeElement;
+    const savedReplyInputs = {};
+    document.querySelectorAll('input[id^="admin-reply-input-"]').forEach(el => {
+      if (el.value) savedReplyInputs[el.id] = el.value;
+    });
+    const activeId = activeEl ? activeEl.id : null;
+
+    const q = (document.getElementById('filter-thread-q').value || '').trim().toLowerCase();
+    const boardFilter = document.getElementById('filter-thread-board').value;
+    const showDeleted = document.getElementById('show-deleted-threads').checked;
+    const container = document.getElementById('admin-threads-list');
+
+    let list = Object.values(dbState.threads).filter(t => {
+      if (!t) return false;
+      if (!showDeleted && t.deleted) return false;
+      if (boardFilter !== 'all' && t.board !== boardFilter) return false;
+      const posts = Object.values(dbState.posts[t.id] || {});
+      if (!q) return true;
+      if ((t.title || '').toLowerCase().includes(q)) return true;
+      return posts.some(p => (p.body || '').toLowerCase().includes(q) || (p.id || '').toLowerCase().includes(q) || (p.name || '').toLowerCase().includes(q));
+    });
+
+    list.sort((a, b) => (Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
+
+    if (list.length === 0) {
+      container.innerHTML = '<div style="color:#9DA5B4; padding:12px;">該当するスレッドがありません。</div>';
+      return;
+    }
+
+    container.innerHTML = list.map(t => {
+      const posts = Object.values(dbState.posts[t.id] || {}).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const badges = [
+        `<span class="badge badge-blue">${escapeHtml(BOARD_NAMES[t.board] || t.board)}</span>`,
+        t.pinned ? '<span class="badge badge-green">📌 ピン留め中</span>' : '',
+        t.locked ? '<span class="badge badge-yellow">🔒 書き込み凍結</span>' : '',
+        t.deleted ? '<span class="badge badge-red">🗑️ 削除済み</span>' : ''
+      ].join(' ');
+
+      const postsHtml = posts.map((p, idx) => {
+        const resNo = idx + 1;
+        const imgHtml = p.image ? `<img src="${p.image}" class="thumb-img">` : '';
+        const fileHtml = p.fileName ? `<div style="font-size:12px; color:#61AFEF; margin-top:4px;">📎 添付ファイル: ${escapeHtml(p.fileName)} (${escapeHtml(p.fileSize || '')})</div>` : '';
+        return `
+          <div class="res-row ${p.deleted ? 'deleted' : ''}">
+            <div style="flex:1; word-break:break-all;">
+              <div style="font-size:12px; color:#9DA5B4;">
+                <strong>${resNo}</strong> : ${escapeHtml(p.name)}${escapeHtml(p.trip)}
+                ${p.accountId ? `[@${escapeHtml(p.accountId)}]` : ''}
+                | ${escapeHtml(p.dateStr)} | ID:${escapeHtml(p.id)}
+              </div>
+              <div style="margin-top:4px; white-space:pre-wrap;">${escapeHtml(p.body)}</div>
+              ${imgHtml}${fileHtml}
+            </div>
+            <div>
+              ${p.deleted
+                ? `<button class="btn" onclick="restorePost('${t.id}', '${p.postId}')">復元</button>`
+                : `<button class="btn btn-danger" onclick="deletePost('${t.id}', '${p.postId}')">レス削除</button>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="item-card">
+          <div class="item-head">
+            <div>
+              ${badges}
+              <strong style="font-size:16px; margin-left:6px;">${escapeHtml(t.title)}</strong>
+              <span style="font-size:12px; color:#9DA5B4;">(${posts.length}レス)</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn" onclick="toggleThreadFlag('${t.id}', 'pinned')">${t.pinned ? 'ピン解除' : '📌 ピン留め'}</button>
+              <button class="btn btn-warn" onclick="toggleThreadFlag('${t.id}', 'locked')">${t.locked ? '🔓 凍結解除' : '🔒 スレ凍結'}</button>
+              <button class="btn ${t.deleted ? 'btn-success' : 'btn-danger'}" onclick="toggleThreadFlag('${t.id}', 'deleted')">${t.deleted ? 'スレ復元' : '🗑️ スレ削除'}</button>
+            </div>
+          </div>
+          ${postsHtml}
+          <div class="admin-reply-box">
+            <span style="font-size:12px; color:#98C379; font-weight:bold;">🛡️ 運営としてレス投稿:</span>
+            <input type="text" id="admin-reply-input-${t.id}" placeholder="運営コメントを入力..." style="flex:1; min-width:220px;">
+            <label style="font-size:12px; color:#ABB2BF;"><input type="checkbox" id="admin-reply-age-${t.id}" checked> age</label>
+            <button class="btn btn-info" onclick="postAdminComment('${t.id}')">運営コメント送信</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    Object.keys(savedReplyInputs).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = savedReplyInputs[id];
+    });
+    if (activeId && activeId.startsWith('admin-reply-input-')) {
+      const el = document.getElementById(activeId);
+      if (el) el.focus();
+    }
+  }
+
+  async function postAdminComment(threadId) {
+    const input = document.getElementById('admin-reply-input-' + threadId);
+    const ageCheck = document.getElementById('admin-reply-age-' + threadId);
+    const body = (input ? input.value : '').trim();
+    if (!body) return alert('運営コメントを入力してください。');
+
+    const now = Date.now();
+    const postId = 'pt_admin_' + now + '_' + Math.random().toString(36).slice(2, 6);
+    const ageSage = (ageCheck && ageCheck.checked) ? 'age' : 'sage';
+
+    const adminPost = {
+      postId, threadId,
+      name: '🛡️ 管理人 ★運営',
+      trip: '◆ADMIN',
+      accountId: null,
+      ageSage,
+      dateStr: formatDate(now),
+      id: 'ADMIN0000',
+      body,
+      image: null,
+      createdAt: now,
+      updatedAt: now,
+      deleted: false
+    };
+
+    input.value = '';
+    await mutateAndSave((state) => {
+      if (!state.posts[threadId]) state.posts[threadId] = {};
+      state.posts[threadId][postId] = adminPost;
+      if (ageSage === 'age' && state.threads[threadId]) {
+        state.threads[threadId].updatedAt = now;
+      }
+    });
+    showToast('運営コメントをスレッドに投稿しました！');
+  }
+
+  async function toggleThreadFlag(threadId, flag) {
+    await mutateAndSave((state) => {
+      if (state.threads[threadId]) {
+        state.threads[threadId][flag] = !state.threads[threadId][flag];
+        state.threads[threadId].updatedAt = Date.now();
+      }
+    });
+    showToast('スレッド状態を更新しました');
+  }
+
+  async function deletePost(threadId, postId) {
+    if (!confirm('このレスを削除（管理人削除表示に置換）しますか？')) return;
+    await mutateAndSave((state) => {
+      if (state.posts[threadId] && state.posts[threadId][postId]) {
+        const target = state.posts[threadId][postId];
+        target._backupBody = target.body;
+        Object.assign(target, {
+          deleted: true,
+          body: '※このレスは管理人により削除されました',
+          image: null,
+          fileData: null,
+          fileName: null,
+          updatedAt: Date.now()
+        });
+      }
+    });
+    showToast('レスを削除しました');
+  }
+
+  async function restorePost(threadId, postId) {
+    await mutateAndSave((state) => {
+      if (state.posts[threadId] && state.posts[threadId][postId]) {
+        const target = state.posts[threadId][postId];
+        target.deleted = false;
+        if (target._backupBody) target.body = target._backupBody;
+        target.updatedAt = Date.now();
+      }
+    });
+    showToast('削除フラグを解除しました');
+  }
+
+  function renderAdminAccounts() {
+    const q = (document.getElementById('filter-acc-q').value || '').trim().toLowerCase();
+    const container = document.getElementById('admin-accounts-list');
+    const list = Object.values(dbState.accounts).filter(a => {
+      if (!a || !a.userId) return false;
+      if (!q) return true;
+      return a.userId.toLowerCase().includes(q) || (a.displayName || '').toLowerCase().includes(q);
+    });
+
+    if (list.length === 0) {
+      container.innerHTML = '<div style="color:#9DA5B4; padding:12px;">登録アカウントはまだありません。</div>';
+      return;
+    }
+
+    container.innerHTML = list.map(a => `
+      <div class="item-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <strong>★${escapeHtml(a.displayName)}</strong>
+          <span style="color:#9DA5B4;">(@${escapeHtml(a.userId)})</span>
+          ${a.banned ? '<span class="badge badge-red" style="margin-left:6px;">🚫 BAN中</span>' : '<span class="badge badge-green" style="margin-left:6px;">正常</span>'}
+          <div style="font-size:12px; color:#ABB2BF; margin-top:4px;">自己紹介: ${escapeHtml(a.bio || 'なし')}</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn ${a.banned ? 'btn-success' : 'btn-warn'}" onclick="toggleBanAccount('${escapeHtml(a.userId)}')">
+            ${a.banned ? 'BAN解除する' : '🚫 BAN（凍結）'}
+          </button>
+          <button class="btn btn-danger" onclick="deleteAccount('${escapeHtml(a.userId)}')">
+            🗑️ アカウント削除
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function toggleBanAccount(userId) {
+    let next = false;
+    await mutateAndSave((state) => {
+      if (state.accounts[userId]) {
+        next = !state.accounts[userId].banned;
+        state.accounts[userId].banned = next;
+        state.accounts[userId].updatedAt = Date.now();
+      }
+    });
+    showToast(next ? `@${userId} をBANしました` : `@${userId} のBANを解除しました`);
+  }
+
+  async function deleteAccount(userId) {
+    if (!confirm(`アカウント「@${userId}」を完全に削除しますか？`)) return;
+    await mutateAndSave((state) => {
+      delete state.accounts[userId];
+    });
+    showToast(`アカウント @${userId} を削除しました`);
+  }
+
+  async function saveFilePolicy() {
+    const mb = parseFloat(document.getElementById('admin-maxmb-input').value);
+    if (isNaN(mb) || mb <= 0) return alert('最大サイズは0より大きい数値（MB）で入力してください。');
+    const exts = document.getElementById('admin-exts-input').value.trim();
+    await mutateAndSave((state) => {
+      state.admin_config.maxFileMB = mb;
+      state.admin_config.allowedExts = exts;
+      state.admin_config.updatedAt = Date.now();
+    });
+    showToast(`ファイル上限(${mb}MB)と拡張子制限を適用しました！`);
+  }
+
+  function setImageOnlyExts() {
+    document.getElementById('admin-exts-input').value = 'jpg, jpeg, png, gif, webp';
+    saveFilePolicy();
+  }
+
+  function clearExtRestriction() {
+    document.getElementById('admin-exts-input').value = '';
+    saveFilePolicy();
+  }
+
+  async function saveNotice() {
+    const text = document.getElementById('admin-notice-input').value.trim();
+    await mutateAndSave((state) => {
+      state.admin_config.notice = text;
+      state.admin_config.updatedAt = Date.now();
+    });
+    showToast('運営告知バナーを配信しました！');
+  }
+
+  async function clearNotice() {
+    document.getElementById('admin-notice-input').value = '';
+    await mutateAndSave((state) => {
+      state.admin_config.notice = '';
+      state.admin_config.updatedAt = Date.now();
+    });
+    showToast('運営告知バナーを非表示にしました');
+  }
+
+  async function saveNgWords() {
+    const words = document.getElementById('admin-ngwords-input').value.trim();
+    await mutateAndSave((state) => {
+      state.admin_config.ngWords = words;
+      state.admin_config.updatedAt = Date.now();
+    });
+    showToast('NGワード設定を保存しました！');
+  }
+
+  function exportJsonBackup() {
+    const blob = new Blob([JSON.stringify(dbState, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `suremin_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('JSONバックアップを保存しました');
+  }
+
+  function importJsonBackup(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const parsed = normalizeDbData(JSON.parse(e.target.result));
+        await mutateAndSave((state) => {
+          Object.assign(state.threads, parsed.threads);
+          Object.keys(parsed.posts).forEach(tid => {
+            if (!state.posts[tid]) state.posts[tid] = {};
+            Object.assign(state.posts[tid], parsed.posts[tid]);
+          });
+          Object.assign(state.accounts, parsed.accounts);
+          Object.assign(state.enquete_votes, parsed.enquete_votes);
+          if (parsed.admin_config) {
+            state.admin_config = Object.assign({}, state.admin_config, parsed.admin_config, { updatedAt: Date.now() });
+          }
+        });
+        showToast('JSONバックアップからデータを復元・統合しました！');
+      } catch (err) {
+        alert('JSONファイルの読み込みに失敗しました: ' + err.message);
+      } finally {
+        input.value = '';
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  (async function boot() {
+    initLock();
+    await loadLocalDb();
+    refreshAllUI();
+    initPeerMesh(0);
+    setInterval(discoverPeers, 15000);
+  })();
+</script>
+</body>
+</html>
